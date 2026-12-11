@@ -1,0 +1,26 @@
+# Lab for ldap-enumeration-playbook: an OpenLDAP container deliberately
+# configured the way most real ones ship -- anonymous reads open, rootDSE
+# visible, a service account with more rights than its app needs.
+#
+# One-shot (from this directory):
+#   docker compose up -d          # slapd on localhost:389, rootpw labpass
+#   docker compose exec ldap sh -c "ldapadd -x -D cn=admin,dc=corp,dc=lab \
+#     -w labpass -f /lab/seed.ldif"        # seed users + groups
+#   sudo ../v5-poc/ldap-enumeration-playbook-poc.sh localhost 389 dc=corp,dc=lab
+#   docker compose down -v
+#
+# Expected: anonymous bind and enumeration probes fire [OPEN]; then close the
+# holes (disallow anonymous, ACL users to their own subtree) and re-run --
+# the same script is the regression test for the fix.
+
+services:
+  ldap:
+    image: bitnami/openldap:2.6
+    environment:
+      - LDAP_ROOT=dc=corp,dc=lab
+      - LDAP_ADMIN_PASSWORD=labpass
+      - LDAP_ALLOW_ANON_BINDING=yes
+    ports:
+      - "389:1389"
+    volumes:
+      - ./ldap-enumeration-playbook-seed:/lab:ro
